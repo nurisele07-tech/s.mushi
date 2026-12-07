@@ -48,7 +48,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
     else el.setAttribute(property, value);
   }
   function candidates() {
-    return [...document.querySelectorAll('body *')].filter(el => !el.closest('#admin,script,style,svg,template,button[data-qty],.qty,.price,.stock,.tag,.totalrow,.pill,.metric,.reportbar,.tablewrap,.notice,.hint,.eyebrow'));
+    return [...document.querySelectorAll('body *')].filter(el => !el.closest('#admin,script,style,svg,template,button[data-qty],.qty,.price,.stock,.totalrow,.pill,.metric,.reportbar,.tablewrap'));
   }
   function applyOverrides() {
     for (const el of candidates()) {
