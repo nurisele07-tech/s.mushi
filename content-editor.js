@@ -1,0 +1,150 @@
+import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/+esm';
+
+(() => {
+  const SUPABASE_URL = 'https://bnjjueupuvhaspvbzhzi.supabase.co';
+  const SUPABASE_KEY = 'sb_publishable_I_jEuoKus9_bsbfGAwhORQ_tyWutMpN';
+  const ADMIN_EMAIL = 'nurisele07@gmail.com';
+  const supabase = createClient(SUPABASE_URL, SUPABASE_KEY);
+  const $ = (selector, root = document) => root.querySelector(selector);
+  const fields = $('#cmsFields');
+  const values = new Map();
+  let originals = new Map();
+  let session = null;
+  let debounce;
+
+  // Use explicit IDs when available, and scope repeated product/cart UI by product ID.
+  function keyFor(el, property) {
+    const scoped = el.closest('[data-cms-scope]');
+    let root, selector;
+    if (scoped) {
+      root = `[data-cms-scope="${CSS.escape(scoped.dataset.cmsScope)}"]`;
+      selector = root;
+    } else {
+      const identified = el.closest('[id]:not(#admin)');
+      if (identified) { root = `#${CSS.escape(identified.id)}`; selector = root; }
+      else { root = 'body'; selector = 'body'; }
+    }
+    const parts = [];
+    for (let node = el; node && node !== (root === 'body' ? document.body : scoped || document.getElementById(root.slice(1))); node = node.parentElement) {
+      let part = node.tagName.toLowerCase();
+      if (node.id) { parts.unshift(`#${CSS.escape(node.id)}`); break; }
+      const parent = node.parentElement;
+      if (parent) {
+        const same = [...parent.children].filter(child => child.tagName === node.tagName);
+        if (same.length > 1) part += `:nth-of-type(${same.indexOf(node) + 1})`;
+      }
+      parts.unshift(part);
+    }
+    const relative = parts.join(' > ');
+    if (root !== 'body' && (scoped || el.closest('[id]:not(#admin)'))) selector = `${root} ${relative}`;
+    else selector = `${root} > ${relative}`;
+    return `${selector}::${property}`;
+  }
+
+  function getProperty(el, property) { return property === 'text' ? el.textContent : el.getAttribute(property) || ''; }
+  function setProperty(el, property, value) {
+    if (getProperty(el, property) === value) return;
+    if (property === 'text') el.textContent = value;
+    else el.setAttribute(property, value);
+  }
+  function candidates() {
+    return [...document.querySelectorAll('body *')].filter(el => !el.closest('#admin,script,style,svg,template,button[data-qty],.qty,.price,.stock,.tag,.totalrow,.pill,.metric,.reportbar,.tablewrap,.notice,.hint,.eyebrow'));
+  }
+  function applyOverrides() {
+    for (const el of candidates()) {
+      const hasText = [...el.childNodes].some(n => n.nodeType === Node.TEXT_NODE && n.textContent.trim());
+      if (hasText && el.children.length === 0) {
+        const key = keyFor(el, 'text');
+        if (values.has(key)) setProperty(el, 'text', values.get(key));
+      }
+      for (const property of ['placeholder', 'alt', 'aria-label']) {
+        if (el.hasAttribute(property)) {
+          const key = keyFor(el, property);
+          if (values.has(key)) setProperty(el, property, values.get(key));
+        }
+      }
+    }
+  }
+  function collectFields() {
+    const list = [];
+    for (const el of candidates()) {
+      const specs = [];
+      if (el.children.length === 0 && [...el.childNodes].some(n => n.nodeType === Node.TEXT_NODE && n.textContent.trim())) specs.push(['text', el.textContent.trim()]);
+      for (const property of ['placeholder', 'alt', 'aria-label']) if (el.hasAttribute(property)) specs.push([property, el.getAttribute(property)]);
+      for (const [property, original] of specs) {
+        const key = keyFor(el, property);
+        if (!original || list.some(item => item.key === key)) continue;
+        if (!originals.has(key)) originals.set(key, original);
+        list.push({ key, property, original, value: values.has(key) ? values.get(key) : original });
+      }
+    }
+    return list;
+  }
+  function renderFields() {
+    if (!fields) return;
+    const query = ($('#cmsFilter')?.value || '').toLowerCase();
+    const items = collectFields().filter(item => `${item.original} ${item.key}`.toLowerCase().includes(query));
+    fields.replaceChildren();
+    if (!items.length) { fields.innerHTML = '<p class="sub">No matching wording found.</p>'; return; }
+    for (const item of items) {
+      const row = document.createElement('div');
+      row.className = 'admincard'; row.style.margin = '10px 0';
+      const label = document.createElement('label'); label.style.cssText = 'display:block;font-size:11px;color:var(--muted);margin-bottom:7px';
+      label.textContent = `${item.original.slice(0, 90)} · ${item.property}`;
+      const input = item.property === 'text' && item.value.length > 120 ? document.createElement('textarea') : document.createElement('input');
+      input.value = item.value; input.style.cssText = 'width:100%;padding:10px;border:1px solid var(--line);background:white';
+      input.addEventListener('input', () => {
+        values.set(item.key, input.value);
+        clearTimeout(debounce); debounce = setTimeout(applyOverrides, 120);
+      });
+      const reset = document.createElement('button'); reset.className = 'textlink'; reset.type = 'button'; reset.textContent = 'Reset';
+      reset.onclick = () => { values.delete(item.key); applyOverrides(); renderFields(); };
+      label.append(input); row.append(label, reset); fields.append(row);
+    }
+  }
+  function showStatus(message, error = false) {
+    const status = $('#cmsStatus'); if (!status) return;
+    status.textContent = message; status.style.color = error ? '#a33' : '';
+  }
+  async function loadPublished() {
+    const { data, error } = await supabase.from('storefront_content').select('content').eq('id', 'main').single();
+    if (error) throw error;
+    values.clear(); originals.clear();
+    Object.entries(data?.content?.overrides || {}).forEach(([key, value]) => values.set(key, value));
+    applyOverrides(); renderFields();
+  }
+  function updateAuthUI() {
+    $('#cmsEditor').hidden = !session;
+    $('#cmsLogout').hidden = !session;
+    $('#cmsLogin').hidden = !!session;
+    if (session) { showStatus(`Signed in as ${session.user.email}`); renderFields(); }
+  }
+  $('#cmsLogin')?.addEventListener('submit', async event => {
+    event.preventDefault();
+    const email = $('#cmsEmail').value.trim().toLowerCase();
+    const note = $('#cmsAuthNote');
+    if (email !== ADMIN_EMAIL) { note.textContent = 'This email is not approved for store administration.'; return; }
+    note.textContent = 'Sending a secure sign-in link…';
+    const { error } = await supabase.auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin, shouldCreateUser: true } });
+    note.textContent = error ? error.message : 'Check your email for the sign-in link, then return to this page.';
+  });
+  $('#cmsSave')?.addEventListener('click', async () => {
+    showStatus('Publishing…');
+    const overrides = Object.fromEntries(values);
+    const { error } = await supabase.from('storefront_content').update({ content: { overrides }, updated_by: session?.user?.id, updated_at: new Date().toISOString() }).eq('id', 'main').select('id').single();
+    showStatus(error ? `Could not publish: ${error.message}` : 'Published. Visitors now see your changes.', !!error);
+  });
+  $('#cmsReload')?.addEventListener('click', async () => { try { await loadPublished(); showStatus('Published copy reloaded.'); } catch (error) { showStatus(error.message, true); } });
+  $('#cmsFilter')?.addEventListener('input', renderFields);
+  $('#cmsLogout')?.addEventListener('click', async () => { await supabase.auth.signOut(); session = null; values.clear(); originals.clear(); updateAuthUI(); applyOverrides(); });
+  document.querySelectorAll('[data-admin="content"]').forEach(button => button.addEventListener('click', () => { if (session) renderFields(); }));
+  supabase.auth.onAuthStateChange((_event, currentSession) => {
+    session = currentSession; updateAuthUI();
+    if (session) loadPublished().catch(error => showStatus(error.message, true));
+  });
+  supabase.auth.getSession().then(({ data }) => { session = data.session; updateAuthUI(); if (session) loadPublished().catch(error => showStatus(error.message, true)); });
+  // A storefront renderer can replace product/cart DOM after page load. Reapply saved copy.
+  new MutationObserver(() => { clearTimeout(debounce); debounce = setTimeout(applyOverrides, 80); }).observe(document.body, { childList: true, subtree: true });
+  applyOverrides();
+})();
+
