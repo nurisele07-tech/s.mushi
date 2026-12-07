@@ -12,6 +12,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
   let session = null;
   const staffRoute = new URLSearchParams(location.search).get('staff') === '1';
   const isAdmin = () => session?.user?.email?.toLowerCase() === ADMIN_EMAIL;
+  window.hhSupabase = supabase; window.hhIsStoreAdmin = isAdmin; window.hhGetStoreSession = () => session;
   let debounce;
   let extraFields = [];
 
