@@ -82,20 +82,33 @@
   }
   async function saveOne(raw, rowNo=1){
     const r=validate(raw,rowNo-1);
+    const known=raw._product_id
+      ? records.find(x=>x.product.id===raw._product_id)?.product
+      : records.find(x=>x.product.slug===r.slug)?.product;
+    const skuOwner=records.find(x=>x.variant.sku.toLowerCase()===r.variant_sku.toLowerCase());
+    if(skuOwner&&skuOwner.variant.id!==raw._variant_id&&skuOwner.product.id!==(known?.id||''))throw new Error('Variant SKU '+r.variant_sku+' already belongs to '+skuOwner.product.name+'. Use a new variant SKU.');
+    if(skuOwner&&raw._variant_id&&skuOwner.variant.id!==raw._variant_id)throw new Error('Variant SKU '+r.variant_sku+' is already used by another colour.');
+    const old=raw._variant_id
+      ? records.find(x=>x.variant.id===raw._variant_id)?.variant
+      : skuOwner?.variant;
+    const reserved=old?.stock_reserved||0;
+    if(r.stock<reserved)throw new Error('Stock for '+r.variant_sku+' cannot be less than its '+reserved+' reserved units.');
+    const file=files.get(r.image_filename);
+    if(r.image_filename&&!file&&!r.image_url)throw new Error('Photo file not selected: '+r.image_filename+'. Select the matching photo file or add an image_url.');
+    if(file&&file.size>5*1024*1024)throw new Error(file.name+' is over the 5 MB image limit.');
+    if(file&&!['image/jpeg','image/png','image/webp'].includes(file.type))throw new Error(file.name+' must be JPG, PNG, or WebP.');
     let pData;
+    const common={slug:r.slug,sku:r.product_sku,name:r.product_name,description:r.description||'',category:r.category,material:r.material||null,dimensions:r.dimensions||null,weight:r.weight||null,care_instructions:r.care_instructions||null,assembly_instructions:r.assembly_instructions||null,warranty:r.warranty||null,updated_by:window.hhGetStoreSession?.()?.user?.id};
+    const published=r.published??(known?.is_published??!!raw._published);
     if(raw._product_id){
-      const {data,error}=await supabase.from('products').update({slug:r.slug,sku:r.product_sku,name:r.product_name,description:r.description||'',category:r.category,material:r.material||null,dimensions:r.dimensions||null,weight:r.weight||null,care_instructions:r.care_instructions||null,assembly_instructions:r.assembly_instructions||null,warranty:r.warranty||null,is_published:r.published??!!raw._published,updated_by:window.hhGetStoreSession?.()?.user?.id}).eq('id',raw._product_id).select('id').single();
+      const {data,error}=await supabase.from('products').update({...common,is_published:published}).eq('id',raw._product_id).select('id').single();
       if(error)throw error;pData={id:data.id};
     }else{
-      const {data,error}=await supabase.from('products').upsert({slug:r.slug,sku:r.product_sku,name:r.product_name,description:r.description||'',category:r.category,material:r.material||null,dimensions:r.dimensions||null,weight:r.weight||null,care_instructions:r.care_instructions||null,assembly_instructions:r.assembly_instructions||null,warranty:r.warranty||null,is_published:r.published??(records.find(x=>x.product.id===raw._product_id)?.product.is_published??records.find(x=>x.product.slug===r.slug)?.product.is_published??false),updated_by:window.hhGetStoreSession?.()?.user?.id},{onConflict:'slug'}).select('id').single();
+      const {data,error}=await supabase.from('products').upsert({...common,is_published:published},{onConflict:'slug'}).select('id').single();
       if(error)throw error;pData={id:data.id};
     }
-    const old=records.find(x=>raw._variant_id?x.variant.id===raw._variant_id:(x.product.id===pData.id&&x.variant.sku===r.variant_sku))?.variant;
-    const reserved=old?.stock_reserved||0;if(r.stock<reserved)throw new Error('Stock for '+r.variant_sku+' cannot be less than its '+reserved+' reserved units.');
     let image=r.image_url||'';
-    const file=files.get(r.image_filename);
     if(file)image=await imageURL(file,r.slug,r.variant_sku);
-    const skuOwner=records.find(x=>x.variant.sku.toLowerCase()===r.variant_sku.toLowerCase());if(skuOwner&&skuOwner.product.id!==pData.id)throw new Error('Variant SKU '+r.variant_sku+' already belongs to '+skuOwner.product.name+'. Use a new variant SKU.');if(r.image_filename&&!files.has(r.image_filename)&&!r.image_url)throw new Error('Photo file not selected: '+r.image_filename+'. Select the matching photo file or add an image_url.');
     const payload={product_id:pData.id,sku:r.variant_sku,name:r.variant_name||r.product_name,color:r.colour,price_minor:r.price,compare_at_minor:r.compare,currency_code:currency(),stock_on_hand:r.stock,stock_reserved:reserved,lead_time:r.lead_time||null,image_url:image||old?.image_url||null,is_active:true};
     const {error}=raw._variant_id
       ? await supabase.from('product_variants').update(payload).eq('id',raw._variant_id)
