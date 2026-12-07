@@ -69,8 +69,7 @@
     if(error){status('Could not load products: '+error.message,true);return;}
     records=(data||[]).flatMap(p=>(p.product_variants||[]).map(v=>({product:p,variant:v})));
     render();status(records.length+' colour variants loaded. Changes save directly to the live catalog.');
-    const live=(data||[]).some(p=>p.is_published);
-    if(live)window.hhReplaceProducts?.(records.filter(x=>x.product.is_published&&x.variant.is_active).map(x=>({product:x.product,variant:x.variant})));
+    window.hhReplaceProducts?.(records.filter(x=>x.product.is_published&&x.variant.is_active).map(x=>({product:x.product,variant:x.variant})));
   }
   function resetForm(){editing=null;form.reset();$('#catalogProductId').value='';$('#catalogVariantId').value='';$('#catalogPublished').checked=false;$('#catalogFormTitle').textContent='Add a product';}
   function openEdit(id){
