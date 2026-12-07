@@ -42,10 +42,18 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
     return `${selector}::${property}`;
   }
 
-  function getProperty(el, property) { return property === 'text' ? el.textContent : el.getAttribute(property) || ''; }
+  function getProperty(el, property) {
+    if (property === 'text') return el.textContent;
+    if (property.startsWith('textNode:')) return el.childNodes[Number(property.split(':')[1])]?.textContent || '';
+    return el.getAttribute(property) || '';
+  }
   function setProperty(el, property, value) {
     if (getProperty(el, property) === value) return;
     if (property === 'text') el.textContent = value;
+    else if (property.startsWith('textNode:')) {
+      const node = el.childNodes[Number(property.split(':')[1])];
+      if (node?.nodeType === Node.TEXT_NODE) node.textContent = value;
+    }
     else el.setAttribute(property, value);
   }
   function candidates() {
@@ -53,11 +61,12 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
   }
   function applyOverrides() {
     for (const el of candidates()) {
-      const hasText = [...el.childNodes].some(n => n.nodeType === Node.TEXT_NODE && n.textContent.trim());
-      if (hasText && el.children.length === 0) {
-        const key = keyFor(el, 'text');
-        if (values.has(key)) setProperty(el, 'text', values.get(key));
-      }
+      [...el.childNodes].forEach((node, index) => {
+        if (node.nodeType !== Node.TEXT_NODE) return;
+        const property = el.children.length === 0 ? 'text' : `textNode:${index}`;
+        const key = keyFor(el, property);
+        if (values.has(key)) setProperty(el, property, values.get(key));
+      });
       for (const property of ['placeholder', 'alt', 'aria-label']) {
         if (el.hasAttribute(property)) {
           const key = keyFor(el, property);
@@ -71,6 +80,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
     for (const el of candidates()) {
       const specs = [];
       if (el.children.length === 0 && [...el.childNodes].some(n => n.nodeType === Node.TEXT_NODE && n.textContent.trim())) specs.push(['text', el.textContent.trim()]);
+      else [...el.childNodes].forEach((node, index) => { if (node.nodeType === Node.TEXT_NODE && node.textContent.trim()) specs.push([`textNode:${index}`, node.textContent.trim()]); });
       for (const property of ['placeholder', 'alt', 'aria-label']) if (el.hasAttribute(property)) specs.push([property, el.getAttribute(property)]);
       for (const [property, original] of specs) {
         const key = keyFor(el, property);
@@ -93,7 +103,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
       row.className = 'admincard'; row.style.margin = '10px 0';
       const label = document.createElement('label'); label.style.cssText = 'display:block;font-size:11px;color:var(--muted);margin-bottom:7px';
       label.textContent = `${item.original.slice(0, 90)} · ${item.property}`;
-      const input = item.property === 'text' && item.value.length > 120 ? document.createElement('textarea') : document.createElement('input');
+      const input = item.value.length > 120 ? document.createElement('textarea') : document.createElement('input');
       input.value = item.value; input.style.cssText = 'width:100%;padding:10px;border:1px solid var(--line);background:white';
       input.addEventListener('input', () => {
         values.set(item.key, input.value);
