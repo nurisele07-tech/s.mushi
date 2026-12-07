@@ -10,6 +10,8 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
   const values = new Map();
   let originals = new Map();
   let session = null;
+  const staffRoute = new URLSearchParams(location.search).get('staff') === '1';
+  const isAdmin = () => session?.user?.email?.toLowerCase() === ADMIN_EMAIL;
   let debounce;
   let extraFields = [];
 
@@ -125,11 +127,25 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
     Object.entries(data?.content?.overrides || {}).forEach(([key, value]) => values.set(key, value));
     applyOverrides(); renderFields();
   }
+  function openStaffSection() {
+    $('#admin').classList.add('open');
+    document.querySelectorAll('.sidebar button').forEach(button => button.classList.toggle('on', button.dataset.admin === 'content'));
+    document.querySelectorAll('.adminsection').forEach(section => section.classList.toggle('on', section.id === 'content'));
+  }
+  if (staffRoute) openStaffSection();
   function updateAuthUI() {
-    $('#cmsEditor').hidden = !session;
-    $('#cmsLogout').hidden = !session;
-    $('#cmsLogin').hidden = !!session;
-    if (session) { showStatus(`Signed in as ${session.user.email}`); renderFields(); }
+    const allowed = isAdmin();
+    $('#admin').classList.toggle('authorized', allowed);
+    $('#cmsEditor').hidden = !allowed;
+    $('#cmsLogout').hidden = !allowed;
+    $('#cmsLogin').hidden = allowed;
+    if (allowed) {
+      showStatus(`Signed in as ${session.user.email}`);
+      if (staffRoute) openStaffSection();
+      renderFields();
+    } else if (session) {
+      $('#cmsAuthNote').textContent = 'This account is not approved for store administration.';
+    }
   }
   $('#cmsLogin')?.addEventListener('submit', async event => {
     event.preventDefault();
@@ -137,7 +153,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
     const note = $('#cmsAuthNote');
     if (email !== ADMIN_EMAIL) { note.textContent = 'This email is not approved for store administration.'; return; }
     note.textContent = 'Sending a secure sign-in link…';
-    const { error } = await supabase.auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin, shouldCreateUser: true } });
+    const { error } = await supabase.auth.signInWithOtp({ email, options: { emailRedirectTo: new URL('/?staff=1', location.origin).toString(), shouldCreateUser: true } });
     note.textContent = error ? error.message : 'Check your email for the sign-in link, then return to this page.';
   });
   $('#cmsSave')?.addEventListener('click', async () => {
@@ -157,13 +173,13 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
     $('#productOverlay')?.classList.remove('open');
     renderFields(); showStatus('Product detail copy loaded. Search for a product name or label.');
   });
-  $('#cmsLogout')?.addEventListener('click', async () => { await supabase.auth.signOut(); session = null; values.clear(); originals.clear(); updateAuthUI(); applyOverrides(); });
+  $('#cmsLogout')?.addEventListener('click', async () => { await supabase.auth.signOut(); session = null; values.clear(); originals.clear(); updateAuthUI(); location.assign(location.origin); });
   document.querySelectorAll('[data-admin="content"]').forEach(button => button.addEventListener('click', () => { if (session) renderFields(); }));
   supabase.auth.onAuthStateChange((_event, currentSession) => {
     session = currentSession; updateAuthUI();
-    if (session) loadPublished().catch(error => showStatus(error.message, true));
+    if (isAdmin()) loadPublished().catch(error => showStatus(error.message, true));
   });
-  supabase.auth.getSession().then(({ data }) => { session = data.session; updateAuthUI(); if (session) loadPublished().catch(error => showStatus(error.message, true)); });
+  supabase.auth.getSession().then(({ data }) => { session = data.session; updateAuthUI(); if (isAdmin()) loadPublished().catch(error => showStatus(error.message, true)); });
   // A storefront renderer can replace product/cart DOM after page load. Reapply saved copy.
   new MutationObserver(() => { clearTimeout(debounce); debounce = setTimeout(applyOverrides, 80); }).observe(document.body, { childList: true, subtree: true });
   applyOverrides();
