@@ -16,3 +16,9 @@ Connect a Supabase project and apply a database schema with row-level security, 
 
 The catalogue imagery and sample order data are illustrative. Replace them with approved catalogue data and variant photography before public launch.
 
+
+## Vercel deployment
+
+Live preview: https://s-mushi.vercel.app/
+
+This repository is connected to the Vercel project `s-mushi`. Commits pushed to the `main` branch trigger Vercel deployments.
