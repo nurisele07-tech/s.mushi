@@ -11,6 +11,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
   let originals = new Map();
   let session = null;
   let debounce;
+  let extraFields = [];
 
   // Use explicit IDs when available, and scope repeated product/cart UI by product ID.
   function keyFor(el, property) {
@@ -83,7 +84,8 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
   function renderFields() {
     if (!fields) return;
     const query = ($('#cmsFilter')?.value || '').toLowerCase();
-    const items = collectFields().filter(item => `${item.original} ${item.key}`.toLowerCase().includes(query));
+    const available = [...new Map([...collectFields(), ...extraFields].map(item => [item.key, item])).values()];
+    const items = available.filter(item => `${item.original} ${item.key}`.toLowerCase().includes(query));
     fields.replaceChildren();
     if (!items.length) { fields.innerHTML = '<p class="sub">No matching wording found.</p>'; return; }
     for (const item of items) {
@@ -136,6 +138,15 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
   });
   $('#cmsReload')?.addEventListener('click', async () => { try { await loadPublished(); showStatus('Published copy reloaded.'); } catch (error) { showStatus(error.message, true); } });
   $('#cmsFilter')?.addEventListener('input', renderFields);
+  $('#cmsLoadDetails')?.addEventListener('click', () => {
+    extraFields = [];
+    for (const product of (window.hhProducts || [])) {
+      window.hhProductDetail?.(product.id);
+      extraFields.push(...collectFields().filter(item => item.key.includes('detail-')));
+    }
+    $('#productOverlay')?.classList.remove('open');
+    renderFields(); showStatus('Product detail copy loaded. Search for a product name or label.');
+  });
   $('#cmsLogout')?.addEventListener('click', async () => { await supabase.auth.signOut(); session = null; values.clear(); originals.clear(); updateAuthUI(); applyOverrides(); });
   document.querySelectorAll('[data-admin="content"]').forEach(button => button.addEventListener('click', () => { if (session) renderFields(); }));
   supabase.auth.onAuthStateChange((_event, currentSession) => {
