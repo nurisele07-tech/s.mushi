@@ -5,6 +5,26 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
   const SUPABASE_KEY = 'sb_publishable_I_jEuoKus9_bsbfGAwhORQ_tyWutMpN';
   const ADMIN_EMAIL = 'nurisele07@gmail.com';
   const supabase = createClient(SUPABASE_URL, SUPABASE_KEY);
+
+  // Public visitors need the published catalogue too; the staff manager alone is not loaded for anonymous users.
+  async function loadPublicCatalog() {
+    const { data, error } = await supabase.from('products')
+      .select('id,slug,sku,name,description,category,material,dimensions,weight,care_instructions,assembly_instructions,warranty,image_urls,is_published,product_variants(id,sku,name,color,price_minor,compare_at_minor,currency_code,stock_on_hand,stock_reserved,lead_time,image_url,is_active)')
+      .eq('is_published', true)
+      .order('name');
+    if (error) {
+      console.warn('Public catalogue could not be loaded:', error.message);
+      window.hhReplaceProducts?.([]);
+      return;
+    }
+    const rows = (data || []).flatMap(product =>
+      (product.product_variants || [])
+        .filter(variant => variant.is_active)
+        .map(variant => ({ product, variant }))
+    );
+    window.hhReplaceProducts?.(rows);
+  }
+  loadPublicCatalog();
   const $ = (selector, root = document) => root.querySelector(selector);
   const fields = $('#cmsFields');
   const values = new Map();
