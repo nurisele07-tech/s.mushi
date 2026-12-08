@@ -4,9 +4,14 @@ A static HTML/CSS/JavaScript furniture storefront hosted on Vercel. The storefro
 
 ## Current status
 
-**Not yet approved for production orders.** The shopping cart is stored in the visitor's browser. The checkout currently creates demo-only orders in frontend memory; it does not write a verified order to a database or process payment. The staff workspace also contains demo/local sample data.
+**Stage 1 storefront cleanup is on a review branch. The website is not yet a complete production commerce system.**
 
-Do not treat the current checkout, inventory, point-of-sale, order, or reporting screens as a production commerce system.
+- The public catalogue now starts empty and is populated only by published, active products returned from the Supabase catalogue loader. If products are unavailable, the page displays a bilingual contact message instead of sample furniture.
+- Customer order requests are handed off to WhatsApp with the selected products, customer name, phone number, and delivery location. This is a request for confirmation, not a confirmed order or payment.
+- The staff workspace still contains demo/local sample orders, inventory movements, POS activity, and reports.
+- No server-side order record, payment processing, verified inventory reservation, or automated delivery workflow is implemented.
+
+Do not treat the staff dashboard's sample data as real business records.
 
 ## Store identity
 
@@ -15,14 +20,15 @@ Do not treat the current checkout, inventory, point-of-sale, order, or reporting
 - Display currency: Tanzanian shillings (TZS)
 - Contact email: smushifurnituretz@gmail.com
 - WhatsApp: +255 794 214 118
-- Languages: Swahili and English
+- Customer-facing copy: Swahili and English
 
 ## Project files
 
-- `index.html` — storefront, sample catalogue, cart, demo checkout, and staff workspace markup/logic.
+- `index.html` — storefront, live catalogue renderer, browser cart, WhatsApp order-request handoff, and demo staff workspace.
 - `catalog-manager.js` — browser-side Supabase product and variant management, CSV import/export, and product-image upload.
 - `content-editor.js` — browser-side Supabase content editor and email-link staff sign-in.
 - `assets/s-mushi-logo.jpg` — store logo.
+- `AUDIT-REPORT.md` — production-readiness findings and next steps.
 
 ## Local development
 
@@ -43,4 +49,4 @@ The repository currently does not include database migration/schema files. Befor
 
 Live site: https://s-mushi.vercel.app/
 
-The production deployment is associated with the `main` branch. Audit and repair work should be developed on a separate branch and reviewed before merging to `main`.
+The production deployment is associated with the `main` branch. Audit and repair work should be reviewed on a separate branch before merging to `main`.
