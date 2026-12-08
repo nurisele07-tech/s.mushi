@@ -69,6 +69,14 @@ The connected Supabase project was inspected without changing its data:
 - Supabase's security advisor reports one warning: leaked-password protection is disabled. This is an account security setting, not a storefront code change.
 - No Supabase data, schema, or production settings were changed during this stage.
 
+## Preview verification
+
+- Vercel built the latest branch commit successfully; deployment state is `READY`.
+- Preview URL: https://s-mushi-oyz6lvhap-nurisele07-4651.vercel.app/
+- The preview HTML returned HTTP 200 and contains the S.MUSHI title, confirmed email, TZS price filter, WhatsApp order-request CTA, and bilingual empty-catalogue message.
+- The deployed `content-editor.js` includes the public catalogue loader and filters for published products and active variants.
+- This is a branch preview only; the production domain has not been changed.
+
 ## Not verified yet
 
 - Actual public image retrieval from the `product-images` bucket in the deployed storefront.
