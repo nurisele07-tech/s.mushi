@@ -64,7 +64,9 @@ The connected Supabase project was inspected without changing its data:
 - `store_settings` already contains the Tanzania configuration: country `TZ`, currency `TZS`, timezone `Africa/Dar_es_Salaam`, manual payment mode, and delivery confirmation after order. Its status remains `draft`.
 - The `products` table currently contains **0 products**. Therefore the live catalogue will correctly show the bilingual update/contact message until real products are added and published.
 - RLS is enabled on the inspected public tables. Public SELECT policies exist for published products and active variants; admin-only policies exist for catalogue writes. Orders and order items are restricted to authenticated customers/admins by the inspected policies.
-- The repository does not contain Storage policy definitions, so product-image bucket access still needs separate verification.
+- The `product-images` bucket is public, with a 5 MB limit and JPEG/PNG/WebP allowlist. Storage policies restrict upload, replacement, and object listing to store admins; public reads are served by the public bucket.
+- The `private.is_store_admin()` helper checks an authenticated JWT email against the private admin allowlist. It is a SECURITY DEFINER function in the non-exposed `private` schema with an empty search path; this is consistent with the restricted lookup pattern, but the allowlist entry itself was not inspected.
+- Supabase's security advisor reports one warning: leaked-password protection is disabled. This is an account security setting, not a storefront code change.
 - No Supabase data, schema, or production settings were changed during this stage.
 
 ## Not verified yet
