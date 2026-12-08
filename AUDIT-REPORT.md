@@ -57,10 +57,21 @@ The old README called the project “Hearth & Hand” and said no database servi
 6. Confirm the full Swahili/English language experience, delivery policy, returns policy, and warranty wording.
 7. Test on a Vercel preview deployment and review the diff before any merge to `main`.
 
+## Supabase read-only verification
+
+The connected Supabase project was inspected without changing its data:
+
+- `store_settings` already contains the Tanzania configuration: country `TZ`, currency `TZS`, timezone `Africa/Dar_es_Salaam`, manual payment mode, and delivery confirmation after order. Its status remains `draft`.
+- The `products` table currently contains **0 products**. Therefore the live catalogue will correctly show the bilingual update/contact message until real products are added and published.
+- RLS is enabled on the inspected public tables. Public SELECT policies exist for published products and active variants; admin-only policies exist for catalogue writes. Orders and order items are restricted to authenticated customers/admins by the inspected policies.
+- The repository does not contain Storage policy definitions, so product-image bucket access still needs separate verification.
+- No Supabase data, schema, or production settings were changed during this stage.
+
 ## Not verified yet
 
-- Actual Supabase table definitions, constraints, RLS policies, and Storage policies.
-- Whether the production Supabase project contains real S.MUSHI products and correct TZS prices.
+- Storage bucket policies for product images and actual public image access.
+- Whether the staff account is correctly authorized by the database-side `private.is_store_admin()` function.
+- Vercel preview deployment settings and environment variables.
 - Vercel preview deployment settings and environment variables.
 - Browser console/runtime errors on desktop and mobile.
 - Payment provider, order fulfilment, return policy, and full language coverage.
