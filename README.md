@@ -1,24 +1,46 @@
-# Hearth & Hand — test storefront
+# S.MUSHI FURNITURE.TZ — storefront
 
-Responsive furniture and homewares storefront with a staff demo workspace.
+A static HTML/CSS/JavaScript furniture storefront hosted on Vercel. The storefront uses Supabase from browser-side JavaScript for the product catalogue, product images, and editable storefront copy.
 
-## Preview
+## Current status
 
-This project is currently a frontend prototype. Checkout, inventory, POS, orders, and reports use browser/demo data; no live payment or database service is connected yet. Do not use it for real customer orders.
+**Not yet approved for production orders.** The shopping cart is stored in the visitor's browser. The checkout currently creates demo-only orders in frontend memory; it does not write a verified order to a database or process payment. The staff workspace also contains demo/local sample data.
 
-## Run locally
+Do not treat the current checkout, inventory, point-of-sale, order, or reporting screens as a production commerce system.
 
-Open index.html directly or serve this folder with any static HTTP server. The Vercel deployment is a static site; it needs no build step.
+## Store identity
 
-## Before using real orders
+- Business: S.MUSHI FURNITURE.TZ
+- Market: Tanzania
+- Display currency: Tanzanian shillings (TZS)
+- Contact email: smushifurnituretz@gmail.com
+- WhatsApp: +255 794 214 118
+- Languages: Swahili and English
 
-Connect a Supabase project and apply a database schema with row-level security, add authenticated staff access, validate checkout totals and stock on the server, and configure a hosted payment provider. Set WhatsApp notifications through the WhatsApp Business Platform if automatic delivery and image attachments are required. Keep service-role keys out of the browser and out of Git.
+## Project files
 
-The catalogue imagery and sample order data are illustrative. Replace them with approved catalogue data and variant photography before public launch.
+- `index.html` — storefront, sample catalogue, cart, demo checkout, and staff workspace markup/logic.
+- `catalog-manager.js` — browser-side Supabase product and variant management, CSV import/export, and product-image upload.
+- `content-editor.js` — browser-side Supabase content editor and email-link staff sign-in.
+- `assets/s-mushi-logo.jpg` — store logo.
 
+## Local development
 
-## Vercel deployment
+Serve the repository over HTTP (rather than opening the HTML file directly), for example with the VS Code Live Server extension. The storefront imports the Supabase JavaScript client as an ES module from a CDN.
 
-Live preview: https://s-mushi.vercel.app/
+## Supabase configuration and security
 
-This repository is connected to the Vercel project `s-mushi`. Commits pushed to the `main` branch trigger Vercel deployments.
+The current browser client uses a Supabase publishable key. A publishable/anon key is expected to be visible in browser code; it is not a service-role secret. Never put a Supabase service-role key or other privileged secret in this repository or frontend.
+
+The repository currently does not include database migration/schema files. Before production use, verify and document:
+- Row Level Security (RLS) on every exposed table.
+- Policies for public product reads and authenticated staff-only writes.
+- Storage bucket policies for product images.
+- Server-side validation for orders, stock, pricing, and customer input.
+- Staff authorization enforced by database/server policies, not only by a client-side email check.
+
+## Deployment
+
+Live site: https://s-mushi.vercel.app/
+
+The production deployment is associated with the `main` branch. Audit and repair work should be developed on a separate branch and reviewed before merging to `main`.
