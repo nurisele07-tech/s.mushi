@@ -20,8 +20,8 @@ There is no server-side order creation endpoint, trusted price/stock validation,
 ### P0 — Staff workspace remains demo-only
 The dashboard labels itself “DEMO WORKSPACE · LOCAL SAMPLE DATA”. Orders, inventory movements, POS activity, and reports are seeded and maintained in browser memory. These are not authoritative business records.
 
-### P1 — Supabase policies cannot be verified from this repository
-The browser code performs direct catalogue/content operations. The repository does not include SQL migrations or policy definitions, so table RLS, storage access, constraints, and staff write permissions remain unverified. The hard-coded staff email check in the browser is a UI gate, not a security boundary.
+### P1 — Supabase policies are not version-controlled in this repository
+The browser code performs direct catalogue/content operations. The repository does not include SQL migrations or policy definitions, so future changes to RLS and Storage policies are not captured alongside application code. A read-only inspection of the connected project found RLS enabled on the inspected public tables and admin-only write policies for catalogue data. The hard-coded staff email check in the browser is a UI gate, not a security boundary; the database-side allowlist function provides the actual authorization check.
 
 ### P1 — Product image provenance needs owner review
 The old sample product catalogue used unrelated product records and stock image URLs. The store should publish only approved S.MUSHI product images and verified product data.
@@ -49,7 +49,7 @@ The old README called the project “Hearth & Hand” and said no database servi
 
 ## Remaining work before production commerce
 
-1. Verify Supabase table definitions, RLS policies, Storage policies, and staff account configuration.
+1. Add the existing Supabase schema and policy definitions to version-controlled migrations after reviewing the current production schema; verify the staff allowlist and image access in the browser.
 2. Confirm the live Supabase catalogue contains only real S.MUSHI products with approved photos, accurate TZS prices, and verified stock.
 3. Build a trusted order-creation path with server-side price/stock validation and durable order records.
 4. Choose and integrate a hosted payment provider, then validate payment status using verified server-side webhooks.
@@ -71,9 +71,8 @@ The connected Supabase project was inspected without changing its data:
 
 ## Not verified yet
 
-- Storage bucket policies for product images and actual public image access.
-- Whether the staff account is correctly authorized by the database-side `private.is_store_admin()` function.
-- Vercel preview deployment settings and environment variables.
+- Actual public image retrieval from the `product-images` bucket in the deployed storefront.
+- Whether the signed-in staff account is correctly present in the database-side admin allowlist.
 - Vercel preview deployment settings and environment variables.
 - Browser console/runtime errors on desktop and mobile.
 - Payment provider, order fulfilment, return policy, and full language coverage.
