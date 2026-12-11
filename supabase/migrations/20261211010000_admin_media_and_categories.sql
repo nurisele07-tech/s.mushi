@@ -25,6 +25,13 @@ grant select, insert, update, delete on public.product_categories to anon, authe
 drop policy if exists "Active categories are public" on public.product_categories;
 create policy "Active categories are public" on public.product_categories
   for select to anon, authenticated using (is_active);
+insert into public.product_categories(name, slug, description, position)
+values ('Furniture','furniture','Tables, chairs and furniture for your home.',0),
+       ('Lighting','lighting','Lamps and lighting.',10),
+       ('Textiles','textiles','Soft furnishings and textiles.',20),
+       ('Décor','decor','Decorative pieces and finishing touches.',30)
+on conflict (slug) do nothing;
+
 drop policy if exists "Store admins manage categories" on public.product_categories;
 create policy "Store admins manage categories" on public.product_categories
   for all to authenticated using (private.is_store_admin())
