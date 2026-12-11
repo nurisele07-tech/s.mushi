@@ -6,22 +6,39 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
   const ADMIN_EMAIL = 'nurisele07@gmail.com';
   const supabase = createClient(SUPABASE_URL, SUPABASE_KEY);
 
-  // Public visitors need the published catalogue too; the staff manager alone is not loaded for anonymous users.
+  // Load public product data without exposing the administrator session.
+  function mapAsset(asset, link = {}) {
+    if (!asset) return null;
+    const url = asset.source_url || (asset.bucket_id && asset.object_path
+      ? supabase.storage.from(asset.bucket_id).getPublicUrl(asset.object_path).data.publicUrl : '');
+    const srcset = Object.entries(asset.variant_paths || {}).map(([width, path]) =>
+      supabase.storage.from(asset.bucket_id).getPublicUrl(path).data.publicUrl + ' ' + width + 'w'
+    ).join(', ');
+    if (!url) return null;
+    return { id: asset.id, type: asset.media_type || 'image', url, srcset, mime_type: asset.mime_type,
+      alt_text: link.alt_text || asset.file_name || '', position: link.position || 0, is_primary: !!link.is_primary };
+  }
   async function loadPublicCatalog() {
     const { data, error } = await supabase.from('products')
-      .select('id,slug,sku,name,description,category,material,dimensions,weight,care_instructions,assembly_instructions,warranty,image_urls,is_published,product_variants(id,sku,name,color,price_minor,compare_at_minor,currency_code,stock_on_hand,stock_reserved,lead_time,image_url,is_active)')
-      .eq('is_published', true)
-      .order('name');
+      .select('id,slug,sku,name,description,category,material,dimensions,weight,care_instructions,assembly_instructions,warranty,image_urls,is_published,is_featured,archived_at,product_variants(id,sku,name,color,price_minor,compare_at_minor,currency_code,stock_on_hand,stock_reserved,lead_time,image_url,is_active),product_media(id,position,alt_text,is_primary,media_assets(id,source_url,bucket_id,object_path,variant_paths,media_type,mime_type,file_name))')
+      .eq('is_published', true).is('archived_at', null).order('name');
     if (error) {
       console.warn('Public catalogue could not be loaded:', error.message);
       window.hhReplaceProducts?.([]);
       return;
     }
-    const rows = (data || []).flatMap(product =>
-      (product.product_variants || [])
-        .filter(variant => variant.is_active)
-        .map(variant => ({ product, variant }))
-    );
+    const { data: categoryRows } = await supabase.from('product_categories').select('name').eq('is_active',true).order('position').order('name');
+    window.hhCategoryNames = (categoryRows || []).map(category => category.name);
+    const rows = (data || []).flatMap(product => {
+      let media = (product.product_media || []).slice().sort((a,b) => a.position - b.position)
+        .map(link => mapAsset(link.media_assets, link)).filter(Boolean);
+      if (!media.length) media = (product.image_urls || []).map((url,index) =>
+        mapAsset({ id: 'legacy-' + product.id + '-' + index, source_url: url, media_type: 'image',
+          mime_type: 'image/jpeg', file_name: product.name }, { position:index })
+      ).filter(Boolean);
+      return (product.product_variants || []).filter(variant => variant.is_active)
+        .map(variant => ({ product: { ...product, media }, variant }));
+    });
     window.hhReplaceProducts?.(rows);
   }
   loadPublicCatalog();
