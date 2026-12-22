@@ -219,6 +219,8 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
     if (isAdmin()) loadPublished().catch(error => showStatus(error.message, true));
   });
   supabase.auth.getSession().then(({ data }) => { session = data.session; updateAuthUI(); if (isAdmin()) loadPublished().catch(error => showStatus(error.message, true)); });
+  // Published copy is loaded for visitors as well as administrators.
+  loadPublished().catch(error => console.warn('Published copy could not be loaded:', error.message));
   // A storefront renderer can replace product/cart DOM after page load. Reapply saved copy.
   new MutationObserver(() => { clearTimeout(debounce); debounce = setTimeout(applyOverrides, 80); }).observe(document.body, { childList: true, subtree: true });
   applyOverrides();
