@@ -18,11 +18,11 @@
     if(!media.length)media=(p.image_urls||[]).map((url,i)=>({id:'legacy-'+p.id+'-'+i,type:'image',url:url,srcset:'',mime_type:'image/jpeg',alt_text:p.name,position:i,is_primary:i===0}));
     return {...p,media};
   }
+  async function pages(make){const rows=[];for(let start=0;;start+=500){const {data,error}=await make().range(start,start+499);if(error)throw error;rows.push(...(data||[]));if(!data||data.length<500)return rows;}}
   async function loadProducts(){
-    const {data,error}=await supabase.from('products')
+    const data=await pages(()=>supabase.from('products')
       .select('id,slug,sku,name,description,category,material,dimensions,weight,care_instructions,assembly_instructions,warranty,image_urls,is_published,is_featured,archived_at,product_variants(id,sku,name,color,price_minor,compare_at_minor,currency_code,stock_on_hand,stock_reserved,lead_time,image_url,is_active),product_media(id,media_id,position,alt_text,is_primary,media_assets(id,source_url,bucket_id,object_path,variant_paths,media_type,mime_type,file_name,size_bytes))')
-      .order('name');
-    if(error)throw error;
+      .order('name').order('id'));
     products=(data||[]).map(mapProduct);window.dispatchEvent(new CustomEvent('hh:products',{detail:products}));
     renderProducts();
     $('#adminProductsCount').textContent=products.filter(p=>!p.archived_at).length;$('#adminPublishedCount').textContent=products.filter(p=>p.is_published&&!p.archived_at).length;$('#adminDraftCount').textContent=products.filter(p=>!p.is_published&&!p.archived_at).length;
@@ -32,12 +32,12 @@
     window.hhReplaceProducts?.(visible);
   }
   async function loadCategories(){
-    const {data,error}=await supabase.from('product_categories').select('*').order('position').order('name');
-    if(error)throw error;categories=data||[];renderCategories();fillCategorySelect();
+    const data=await pages(()=>supabase.from('product_categories').select('*').order('position').order('name').order('id'));
+    categories=data||[];renderCategories();fillCategorySelect();
   }
   async function loadMedia(){
-    const {data,error}=await supabase.from('media_assets').select('id,source_url,bucket_id,object_path,variant_paths,media_type,mime_type,file_name,size_bytes,created_at,product_media(id,product_id,position,alt_text,products(id,name,slug))').order('created_at',{ascending:false});
-    if(error)throw error;assets=data||[];$('#adminMediaCount').textContent=assets.length;renderMediaLibrary();
+    const data=await pages(()=>supabase.from('media_assets').select('id,source_url,bucket_id,object_path,variant_paths,media_type,mime_type,file_name,size_bytes,created_at,product_media(id,product_id,position,alt_text,products(id,name,slug))').order('created_at',{ascending:false}).order('id'));
+    assets=data||[];$('#adminMediaCount').textContent=assets.length;renderMediaLibrary();
   }
   async function loadSettings(){
     const {data,error}=await supabase.from('store_settings').select('*').eq('id',1).maybeSingle();
