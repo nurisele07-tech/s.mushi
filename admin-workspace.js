@@ -31,7 +31,7 @@ function renderOverview(){
  $('#attentionList').innerHTML=low.length?low.slice(0,5).map(v=>'<div class="attention-row"><span>'+esc(v.product_name)+' · '+esc(v.color)+'</span><span class="pill warn">'+(v.stock_on_hand-v.stock_reserved)+' available</span></div>').join(''):'<p class="empty">No low stock variants.</p>';
  $('#recentOrders').innerHTML=orders.slice(0,6).map(o=>'<tr><td>'+esc(o.order_number)+'</td><td>'+esc(o.customer_name)+'</td><td>'+esc(date(o.created_at))+'</td><td>'+money(o.total_minor)+'</td><td>'+pill(o.status)+'</td></tr>').join('')||empty(5,'No orders have been recorded.');
 }
-function renderOrders(){const q=$('#orderSearch').value.toLowerCase(),st=$('#orderFilter').value;
+function renderOrders(){$('#posRows').innerHTML=orders.filter(o=>o.channel==='pos').slice(0,100).map(o=>'<tr><td><button data-pos-order="'+esc(o.id)+'">'+esc(o.order_number)+'</button></td><td>'+esc(o.customer_name)+'</td><td>'+money(o.total_minor)+'</td><td>'+pill(o.status)+'</td></tr>').join('')||empty(4,'No in store sales recorded.');$('[data-pos-order]').forEach(b=>b.onclick=()=>orderDetail(b.dataset.posOrder));const q=$('#orderSearch').value.toLowerCase(),st=$('#orderFilter').value;
  $('#orderRows').innerHTML=orders.filter(o=>(!st||o.status===st)&&[o.order_number,o.customer_name,o.customer_phone].join(' ').toLowerCase().includes(q)).map(o=>'<tr><td><strong>'+esc(o.order_number)+'</strong><br><small>'+esc(date(o.created_at))+'</small></td><td>'+esc(o.customer_name)+'</td><td>'+esc(o.channel==='pos'?'In store':'Online / WhatsApp')+'</td><td>'+money(o.total_minor)+'</td><td>'+pill(o.payment_status)+'</td><td>'+pill(o.status)+'</td><td><button data-order="'+esc(o.id)+'">View</button></td></tr>').join('')||empty(7,'No matching orders.');
  $$('[data-order]').forEach(b=>b.onclick=()=>orderDetail(b.dataset.order));}
 function renderStock(){const q=$('#stockSearch').value.toLowerCase(),low=$('#lowStockOnly').checked;
@@ -84,9 +84,9 @@ function orderDetail(id){const o=orders.find(x=>x.id===id);if(!o)return;
  for(const [kind,value,old] of [['payment',d.get('payment'),o.payment_status],['status',d.get('status'),o.status]]){if(value===old)continue;const {error}=await sb().rpc('store_admin_order_action',{p_order:id,p_kind:kind,p_value:value});if(error){$('#dialogStatus').textContent=error.message;b.disabled=false;await refresh();return;}}
  $('#opsDialog').close();window.hhToast('Order updated.');await Promise.all([refresh(),window.hhCatalogReload?.()]);};
 }
-function orderDialog(){
+function orderDialog(channel='online'){
  const body=dialog('Record order','<form id="newOrderForm"><label>Channel<select name="channel"><option value="online">WhatsApp / online</option><option value="pos">In store</option></select></label><label>Customer name<input name="name" required></label><label>Phone<input name="phone" type="tel"></label><label>Email<input name="email" type="email"></label><label>Fulfillment<select name="fulfillment"><option value="collection">Collection</option><option value="delivery">Delivery</option></select></label><label>Delivery address<input name="address"></label><div id="orderLines"></div><button class="secondary" type="button" id="addLine">＋ Add item</button><label>Discount (TZS)<input name="discount" type="number" min="0" step="1" value="0" required></label><label>Tax amount (TZS)<input name="tax" type="number" min="0" step="1" value="0" required></label><label>Delivery fee (TZS)<input name="delivery" type="number" min="0" step="1" value="0" required></label><label>Notes<textarea name="notes"></textarea></label><p id="orderEstimate"></p><button class="primary">Record and reserve stock</button><p id="dialogStatus" role="status"></p></form>');
- const f=body.querySelector('form'),request=crypto.randomUUID(),lines=$('#orderLines');
+ const f=body.querySelector('form'),request=crypto.randomUUID(),lines=$('#orderLines');f.elements.channel.value=channel;if(channel==='pos')f.elements.name.value='Walk-in';
  function estimate(){let n=0;lines.querySelectorAll('.order-line').forEach(r=>{const v=variants.find(x=>x.id===r.querySelector('select').value);n+=(v?.price_minor||0)*Number(r.querySelector('input').value||0);});const d=new FormData(f);$('#orderEstimate').textContent='Estimated total '+money(n-Number(d.get('discount'))+Number(d.get('tax'))+Number(d.get('delivery')))+'. Final prices are verified when saved.';}
  function add(){const row=document.createElement('div');row.className='toolrow order-line';row.innerHTML='<label>Product<select required>'+options([['','Choose variant'],...variants.filter(v=>v.is_active&&v.stock_on_hand>v.stock_reserved).map(v=>[v.id,v.product_name+' · '+v.color+' · '+money(v.price_minor)])])+'</select></label><label>Qty<input type="number" min="1" step="1" value="1" required></label><button type="button" class="secondary">Remove</button>';lines.append(row);row.querySelector('button').onclick=()=>{row.remove();estimate();};}
  $('#addLine').onclick=add;add();f.oninput=estimate;estimate();
@@ -96,7 +96,7 @@ function orderDialog(){
  const {error}=await sb().rpc('store_admin_create_order',{p_request_id:request,p_customer:{name:d.get('name'),phone:d.get('phone'),email:d.get('email'),address:d.get('address')},p_lines:items,p_channel:d.get('channel'),p_fulfillment:d.get('fulfillment'),p_notes:d.get('notes'),p_discount:Number(d.get('discount')),p_tax:Number(d.get('tax')),p_delivery:Number(d.get('delivery'))});
  b.disabled=false;if(error){$('#dialogStatus').textContent=error.message;return;}$('#opsDialog').close();window.hhToast('Order recorded and stock reserved.');await Promise.all([refresh(),window.hhCatalogReload?.()]);};
 }
-$('#newOrder').onclick=orderDialog;
+$('#newOrder').onclick=()=>orderDialog();$('#newPos').onclick=()=>orderDialog('pos');
 
 function copyKey(el,property){
  const scoped=el.closest('[data-cms-scope]');let root,selector;
