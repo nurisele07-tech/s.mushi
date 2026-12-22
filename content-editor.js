@@ -100,6 +100,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
     return [...document.querySelectorAll('body *')].filter(el => !el.closest('#admin,script,style,svg,template,button[data-qty],.qty,.price,.stock,.totalrow,.pill,.metric,.reportbar,.tablewrap'));
   }
   function applyOverrides() {
+    if (new URLSearchParams(location.search).get('adminCopyPreview') === '1') return;
     for (const el of candidates()) {
       [...el.childNodes].forEach((node, index) => {
         if (node.nodeType !== Node.TEXT_NODE) return;
