@@ -130,7 +130,7 @@ begin
   insert into public.audit_events(actor_id,action,entity_type,entity_id,after_data)
     values(auth.uid(),lower(tg_op),tg_table_name,coalesce(row_data->>'id','main'),safe_data);
   return null;
-end $;
+end $$;
 
 create or replace function public.store_admin_team()
 returns table(email text,created_at timestamptz,is_owner boolean)
