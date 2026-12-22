@@ -4,7 +4,7 @@
   const slugify = v => String(v||'').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
   const money = n => new Intl.NumberFormat('en-TZ',{style:'currency',currency:'TZS',maximumFractionDigits:0}).format(Number(n)||0);
   const $status = (id,msg,bad=false) => {const n=$('#'+id);if(n){n.textContent=msg;n.style.color=bad?'#a33':'';}window.hhToast?.(msg,bad);};
-  let supabase, products=[], categories=[], assets=[], links=[], pendingFiles=[], editorProduct=null;
+  let supabase, products=[], categories=[], assets=[], links=[], pendingFiles=[], editorProduct=null, pendingOpening=null;
   const form=$('#productForm');
 
   function publicAsset(a,link={}) {
@@ -74,7 +74,7 @@
   }
   function productFormReset(){
     form.reset();$('#productId').value='';$('#productVariantId').value='';$('#productFormHeading').textContent='Add a product';$('#productSave').textContent='Save product';
-    $('#productGalleryEditor').replaceChildren();$('#pendingPreviews').replaceChildren();$('#productMediaFiles').value='';pendingFiles=[];editorProduct=null;fillCategorySelect();$('#productForm').hidden=true;
+    $('#productGalleryEditor').replaceChildren();$('#pendingPreviews').replaceChildren();$('#productMediaFiles').value='';pendingFiles=[];editorProduct=null;pendingOpening=null;fillCategorySelect();$('#productForm').hidden=true;
   }
   function openEditor(product=null,variant=null,adding=false){
     productFormReset();editorProduct=product;
@@ -179,7 +179,8 @@
       const variant={product_id:id,sku:variantSku,name,color:raw.color.trim(),price_minor:price,compare_at_minor:compare,currency_code:'TZS',lead_time:raw.lead_time||null,is_active:true};
       if(variantId){const {error}=await supabase.from('product_variants').update(variant).eq('id',variantId);if(error)throw error;}
       else{const {data,error}=await supabase.from('product_variants').insert({...variant,stock_on_hand:0,stock_reserved:0}).select('id').single();if(error)throw error;variantId=data.id;$('#productVariantId').value=variantId;
-        if(stock>0){const {error:stockError}=await supabase.rpc('store_admin_adjust_stock',{p_variant:variantId,p_delta:stock,p_reason:'opening_balance',p_detail:'Opening stock from product editor'});if(stockError)throw stockError;}}
+        pendingOpening=variantId;}
+      if(pendingOpening===variantId){if(stock>0){const {error:stockError}=await supabase.rpc('store_admin_reconcile_stock',{p_variant:variantId,p_expected:0,p_target:stock,p_detail:'Opening stock from product editor'});if(stockError)throw stockError;}pendingOpening=null;}
       editorProduct=products.find(p=>p.id===id)||{id,product_media:[]};
       const files=[...$('#productMediaFiles').files];if(files.length)await uploadFiles(files,id);
       const {error:publishError}=await supabase.from('products').update({is_published:publish}).eq('id',id);if(publishError)throw publishError;
@@ -273,19 +274,29 @@
       if(r.image_url&&!/^https:\/\//i.test(r.image_url))throw new Error('Line '+(i+2)+': image_url must start with https://.');
       r._price=price;r._stock=stock;r._compare=compare;
     }
-    for(const name of [...new Set(rows.map(r=>r.category))]){if(!categories.some(c=>c.name.toLowerCase()===name.toLowerCase())){const {error}=await supabase.from('product_categories').insert({name,slug:slugify(name),created_by:window.hhGetStoreSession?.()?.user?.id});if(error&&error.code!=='23505')throw error;}}
+    for(const name of [...new Set(rows.map(r=>r.category))]){if(!categories.some(c=>c.name.toLowerCase()===name.toLowerCase())){const {error}=await supabase.rpc('store_admin_save_category',{p_id:null,p_name:name,p_slug:slugify(name),p_description:''});if(error&&error.code!=='23505')throw error;}}
     await loadCategories();
+    const publishAfter=new Map(),importProducts=new Map(products.map(p=>[p.slug,p]));
     for(let i=0;i<rows.length;i++){
       const r=rows[i];$status('productStatus','Importing '+(i+1)+' of '+rows.length+' — '+r.product_name);
-      const current=products.find(p=>p.slug===r.slug),published=['true','yes','1'].includes((r.is_published||'').toLowerCase())?true:['false','no','0'].includes((r.is_published||'').toLowerCase())?false:!!current?.is_published;
-      const payload={slug:r.slug,sku:r.product_sku,name:r.product_name,description:r.description||'',category:r.category,material:r.material||null,dimensions:r.dimensions||null,care_instructions:r.care_instructions||null,is_published:published,updated_by:window.hhGetStoreSession?.()?.user?.id};
-      const prod=current?await supabase.from('products').update(payload).eq('id',current.id).select('id').single():await supabase.from('products').upsert(payload,{onConflict:'slug'}).select('id').single();
+      const current=importProducts.get(r.slug),published=['true','yes','1'].includes((r.is_published||'').toLowerCase())?true:['false','no','0'].includes((r.is_published||'').toLowerCase())?false:!!current?.is_published;
+      const existingVariant=await supabase.from('product_variants').select('id,product_id,stock_on_hand,stock_reserved').eq('sku',r.variant_sku).maybeSingle();
+      if(existingVariant.error)throw existingVariant.error;
+      if(existingVariant.data&&(!current||existingVariant.data.product_id!==current.id))throw new Error('Variant SKU belongs to another product: '+r.variant_sku);
+      if(existingVariant.data&&r._stock<existingVariant.data.stock_reserved)throw new Error('Stock is below reserved quantity: '+r.variant_sku);
+      const payload={slug:r.slug,sku:r.product_sku,name:r.product_name,description:r.description||'',category:r.category,material:r.material||null,dimensions:r.dimensions||null,care_instructions:r.care_instructions||null,updated_by:window.hhGetStoreSession?.()?.user?.id};
+      const prod=current?await supabase.from('products').update(payload).eq('id',current.id).select('id').single():await supabase.from('products').insert({...payload,is_published:false}).select('id').single();
       if(prod.error)throw prod.error;
-      const pid=prod.data.id;
-      const v=await supabase.from('product_variants').upsert({product_id:pid,sku:r.variant_sku,name:r.variant_name||r.product_name,color:r.colour,price_minor:r._price,compare_at_minor:r._compare,currency_code:'TZS',stock_on_hand:r._stock,lead_time:r.lead_time||null,image_url:r.image_url||null,is_active:true},{onConflict:'sku'});
+      const pid=prod.data.id;importProducts.set(r.slug,{id:pid,is_published:published});
+      const variantData={sku:r.variant_sku,name:r.variant_name||r.product_name,color:r.colour,price_minor:r._price,compare_at_minor:r._compare,currency_code:'TZS',lead_time:r.lead_time||null,image_url:r.image_url||null,is_active:true};
+      const v=existingVariant.data?await supabase.from('product_variants').update(variantData).eq('id',existingVariant.data.id).select('id').single():await supabase.from('product_variants').insert({...variantData,product_id:pid,stock_on_hand:0,stock_reserved:0}).select('id').single();
       if(v.error)throw v.error;
+      const stockChange=await supabase.rpc('store_admin_reconcile_stock',{p_variant:v.data.id,p_expected:existingVariant.data?.stock_on_hand||0,p_target:r._stock,p_detail:'CSV stock reconciliation'});
+      if(stockChange.error)throw stockChange.error;
+      publishAfter.set(pid,published);
       if(r.image_url){const oldMedia=mapProduct(products.find(p=>p.id===pid)||{id:pid,product_media:[],image_urls:[]}).media;const {data:asset,error:assetError}=await supabase.from('media_assets').upsert({source_url:r.image_url,media_type:'image',mime_type:r.image_url.match(/\.webp([?#]|$)/i)?'image/webp':'image/jpeg',file_name:r.image_url.slice(-200),size_bytes:0},{onConflict:'source_url'}).select('id').single();if(assetError||!asset)throw assetError||new Error('Could not register the product image.');const max=oldMedia.length?Math.max(...oldMedia.map(x=>x.position))+1:0;const {error:linkError}=await supabase.from('product_media').upsert({product_id:pid,media_id:asset.id,position:max,alt_text:r.product_name,is_primary:max===0},{onConflict:'product_id,media_id'});if(linkError)throw linkError;}
     }
+    for(const [pid,is_published] of publishAfter){const result=await supabase.from('products').update({is_published}).eq('id',pid);if(result.error)throw result.error;}
     await loadProducts();await loadMedia();$status('productStatus','Imported '+rows.length+' product colour rows. Check drafts before publishing.');
   }
   async function renderCategories(){
@@ -293,15 +304,13 @@
     $('#categoryRows').innerHTML=categories.map(c=>'<tr><td><strong>'+esc(c.name)+'</strong></td><td>'+esc(c.description)+'</td><td>'+(counts.get(c.name)||0)+'</td><td><span class="pill">'+(c.is_active?'Active':'Hidden')+'</span></td><td><button data-cat-edit="'+c.id+'">Edit</button><button data-cat-toggle="'+c.id+'">'+(c.is_active?'Hide':'Show')+'</button><button data-cat-delete="'+c.id+'">Delete</button></td></tr>').join('')||'<tr><td colspan="5">No categories yet.</td></tr>';
     $$('[data-cat-edit]').forEach(b=>b.onclick=()=>{const c=categories.find(x=>x.id===b.dataset.catEdit);const f=$('#categoryForm');f.elements.namedItem('id').value=c.id;f.elements.namedItem('name').value=c.name;f.elements.namedItem('description').value=c.description||'';});
     $$('[data-cat-toggle]').forEach(b=>b.onclick=async()=>{const c=categories.find(x=>x.id===b.dataset.catToggle),r=await supabase.from('product_categories').update({is_active:!c.is_active}).eq('id',c.id);if(r.error)$status('categoryStatus',r.error.message,true);else{await loadCategories();fillCategorySelect();}});
-    $$('[data-cat-delete]').forEach(b=>b.onclick=async()=>{const c=categories.find(x=>x.id===b.dataset.catDelete);if(products.some(p=>p.category===c.name)){alert('This category is in use. Hide it instead, or move its products first.');return;}if(!confirm('Delete category '+c.name+'?'))return;const r=await supabase.from('product_categories').delete().eq('id',c.id);if(r.error)$status('categoryStatus',r.error.message,true);else await loadCategories();});
+    $$('[data-cat-delete]').forEach(b=>b.onclick=async()=>{const c=categories.find(x=>x.id===b.dataset.catDelete);if(products.some(p=>p.category===c.name)){alert('This category is in use. Hide it instead, or move its products first.');return;}if(!confirm('Delete category '+c.name+'?'))return;const r=await supabase.rpc('store_admin_delete_category',{p_id:c.id});if(r.error)$status('categoryStatus',r.error.message,true);else await loadCategories();});
   }
   async function saveCategory(e){
     e.preventDefault();const f=e.currentTarget,id=f.elements.namedItem('id').value,name=f.elements.namedItem('name').value.trim(),description=f.elements.namedItem('description').value.trim(),slug=slugify(name);
     const old=categories.find(c=>c.id===id),collision=categories.some(c=>c.id!==id&&(c.name.toLowerCase()===name.toLowerCase()||c.slug===slug));
     if(collision){$status('categoryStatus','That category name already exists.',true);return;}
-    if(old&&old.name!==name){const productUpdate=await supabase.from('products').update({category:name}).eq('category',old.name);if(productUpdate.error){$status('categoryStatus',productUpdate.error.message,true);return;}}
-    const payload={name,slug,description,is_active:old?old.is_active:true,updated_at:new Date().toISOString()};
-    const r=id?await supabase.from('product_categories').update(payload).eq('id',id):await supabase.from('product_categories').insert({...payload,created_by:window.hhGetStoreSession?.()?.user?.id});
+    const r=await supabase.rpc('store_admin_save_category',{p_id:id||null,p_name:name,p_slug:slug,p_description:description});
     if(r.error){$status('categoryStatus',r.error.message,true);return;}
     f.reset();await loadProducts();await loadCategories();fillCategorySelect();$status('categoryStatus','Category saved.');
   }
