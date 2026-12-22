@@ -345,7 +345,10 @@
   async function saveSettings(e){
     e.preventDefault();const f=e.currentTarget,data=Object.fromEntries(new FormData(f).entries());
     if(!/^[A-Z]{2}$/.test(data.country_code)||!/^[A-Z]{3}$/.test(data.currency_code)){$status('storeSettingsStatus','Use a two-letter country and three-letter currency code.',true);return;}
-    const r=await supabase.from('store_settings').update({...data,updated_by:window.hhGetStoreSession?.()?.user?.id,updated_at:new Date().toISOString()}).eq('id',1);
+    data.tax_mode=data.tax_mode||null;
+    data.tax_rate_bps=data.tax_rate_bps===''?null:Number(data.tax_rate_bps);
+    if(data.currency_code!=='TZS'){$status('storeSettingsStatus','The catalogue uses TZS. Currency changes require a catalogue migration.',true);return;}
+    const r=await supabase.from('store_settings').update({...data,updated_by:window.hhGetStoreSession?.()?.user?.id,updated_at:new Date().toISOString()}).eq('id',1).select('id').single();
     if(r.error)$status('storeSettingsStatus',r.error.message,true);else $status('storeSettingsStatus','Store settings saved.');
   }
   function wire(){
