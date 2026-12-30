@@ -21,7 +21,7 @@
   async function pages(make){const rows=[];for(let start=0;;start+=500){const {data,error}=await make().range(start,start+499);if(error)throw error;rows.push(...(data||[]));if(!data||data.length<500)return rows;}}
   async function loadProducts(){
     const data=await pages(()=>supabase.from('products')
-      .select('id,slug,sku,name,description,category,rooms,material,dimensions,weight,care_instructions,assembly_instructions,warranty,image_urls,is_published,is_featured,archived_at,product_variants(id,sku,name,color,price_minor,compare_at_minor,currency_code,stock_on_hand,stock_reserved,lead_time,image_url,is_active),product_media(id,media_id,position,alt_text,is_primary,media_assets(id,source_url,bucket_id,object_path,variant_paths,media_type,mime_type,file_name,size_bytes))')
+      .select('id,slug,sku,name,name_sw,description,description_sw,category,rooms,material,dimensions,weight,care_instructions,assembly_instructions,warranty,image_urls,is_published,is_featured,archived_at,product_variants(id,sku,name,color,price_minor,compare_at_minor,currency_code,stock_on_hand,stock_reserved,lead_time,image_url,is_active),product_media(id,media_id,position,alt_text,is_primary,media_assets(id,source_url,bucket_id,object_path,variant_paths,media_type,mime_type,file_name,size_bytes))')
       .order('name').order('id'));
     products=(data||[]).map(mapProduct);window.dispatchEvent(new CustomEvent('hh:products',{detail:products}));
     renderProducts();
@@ -83,7 +83,7 @@
       const v=adding?null:(variant||product.product_variants?.[0]);
       const picker=$('#variantPicker');picker.replaceChildren(...(product.product_variants||[]).map(x=>new Option(x.color+' · '+x.sku,x.id)),new Option('New colour','new'));picker.value=adding?'new':v?.id||'new';$('#variantControls').hidden=false;picker.onchange=()=>openEditor(product,(product.product_variants||[]).find(x=>x.id===picker.value)||null,picker.value==='new');
       fillCategorySelect(product.category||'');
-      for(const [name,value] of Object.entries({name:product.name,sku:product.sku,slug:product.slug,description:product.description,care_instructions:product.care_instructions,material:product.material,dimensions:product.dimensions,price:v?.price_minor??'',compare_at:v?.compare_at_minor??'',color:v?.color||'',variant_sku:v?.sku||(adding?'':product.sku),stock:v?.stock_on_hand??0,lead_time:v?.lead_time||''})){const el=form.elements.namedItem(name);if(el)el.value=value??'';}
+      for(const [name,value] of Object.entries({name:product.name,name_sw:product.name_sw,sku:product.sku,slug:product.slug,description:product.description,description_sw:product.description_sw,care_instructions:product.care_instructions,material:product.material,dimensions:product.dimensions,price:v?.price_minor??'',compare_at:v?.compare_at_minor??'',color:v?.color||'',variant_sku:v?.sku||(adding?'':product.sku),stock:v?.stock_on_hand??0,lead_time:v?.lead_time||''})){const el=form.elements.namedItem(name);if(el)el.value=value??'';}
       form.querySelectorAll('[name="rooms"]').forEach(el=>el.checked=(product.rooms||[]).includes(el.value));
       form.elements.namedItem('is_published').checked=!!product.is_published;form.elements.namedItem('is_featured').checked=!!product.is_featured;
       renderProductGallery(product);
@@ -171,7 +171,7 @@
     const price=Number(raw.price),stock=Number(raw.stock),compare=raw.compare_at===''?null:Number(raw.compare_at);
     if(!name||!slug||!sku||!variantSku||!raw.color.trim()){$status('productStatus','Name, colour and SKUs are required.',true);return;}
     if(!Number.isSafeInteger(price)||price<0||!Number.isSafeInteger(stock)||stock<0||compare!==null&&(!Number.isSafeInteger(compare)||compare<price)){$status('productStatus','Check price and stock values.',true);return;}
-    const payload={slug,sku,name,description:raw.description||'',category:raw.category,rooms:new FormData(form).getAll('rooms'),material:raw.material||null,dimensions:raw.dimensions||null,care_instructions:raw.care_instructions||null,is_featured:form.elements.namedItem('is_featured').checked,updated_by:window.hhGetStoreSession().user.id};
+    const payload={slug,sku,name,name_sw:raw.name_sw||null,description:raw.description||'',description_sw:raw.description_sw||null,category:raw.category,rooms:new FormData(form).getAll('rooms'),material:raw.material||null,dimensions:raw.dimensions||null,care_instructions:raw.care_instructions||null,is_featured:form.elements.namedItem('is_featured').checked,updated_by:window.hhGetStoreSession().user.id};
     const publish=form.elements.namedItem('is_published').checked;
     $('#productSave').disabled=true;$status('productStatus','Saving product…');
     try{
@@ -195,7 +195,7 @@
   async function duplicateProduct(id){
     const p=products.find(x=>x.id===id);if(!p)return;const token=Math.random().toString(36).slice(2,7).toUpperCase(),slug=p.slug+'-copy-'+token.toLowerCase(),sku=p.sku+'-COPY-'+token;
     $status('productStatus','Creating draft copy…');
-    const {data,error}=await supabase.from('products').insert({slug,sku,name:p.name+' (Copy)',description:p.description,category:p.category,material:p.material,dimensions:p.dimensions,care_instructions:p.care_instructions,image_urls:p.image_urls||[],rooms:p.rooms||[],is_published:false,is_featured:false,updated_by:window.hhGetStoreSession?.()?.user?.id}).select('id').single();
+    const {data,error}=await supabase.from('products').insert({slug,sku,name:p.name+' (Copy)',name_sw:p.name_sw,description:p.description,description_sw:p.description_sw,category:p.category,material:p.material,dimensions:p.dimensions,care_instructions:p.care_instructions,image_urls:p.image_urls||[],rooms:p.rooms||[],is_published:false,is_featured:false,updated_by:window.hhGetStoreSession?.()?.user?.id}).select('id').single();
     if(error){$status('productStatus',error.message,true);return;}
     const variants=(p.product_variants||[]).map((v,i)=>({...v,id:undefined,product_id:data.id,sku:sku+'-'+String(i+1),stock_on_hand:0,stock_reserved:0,is_active:true}));
     const clean=variants.map(({created_at,updated_at,...v})=>v);
