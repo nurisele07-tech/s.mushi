@@ -57,6 +57,9 @@
   for (const [en,sw] of pairs) { enSw.set(en,sw); swEn.set(sw,en); }
   // Mixed labels have an English display form as well.
   const mixed = [
+    ['Samani bora kwa nyumba na ofisi. / Quality furniture for homes and offices.','Quality furniture for homes and offices.'],
+    ['Wasiliana nasi WhatsApp / Chat on WhatsApp ↗','Chat on WhatsApp ↗'],
+    ['Wasiliana nasi / Contact us','Contact us'],
     ['Mfuko wako bado hauna bidhaa. / Your bag is empty.','Your bag is empty.'],
     ['Chagua samani unayoipenda. / Find furniture you love.','Find furniture you love.'],
     ['Gharama ya usafirishaji itathibitishwa kulingana na eneo lako kabla ya malipo. / Delivery cost is confirmed for your location before payment.','Delivery cost is confirmed for your location before payment.'],
@@ -78,6 +81,8 @@
     if(lang==='en') out=mixedEn.get(trimmed)||swEn.get(trimmed);
     else out=enSw.get(trimmed)||enSw.get(mixedSw.get(trimmed));
     if(!out) {
+      if(lang==='sw'&&trimmed==='Quality furniture for homes and offices.')out='Samani bora kwa nyumba na ofisi.';
+      if(lang==='sw'&&trimmed==='Chat on WhatsApp ↗')out='Wasiliana nasi WhatsApp ↗';
       const prefixes=[['Add to bag','Ongeza kwenye kikapu'],['Assembled dimensions:','Vipimo baada ya kuunganishwa:'],['Weight:','Uzito:'],['Material:','Kifaa:'],['Assembly:','Kuunganisha:'],['Care:','Utunzaji:'],['Low stock ·','Zimebaki chache ·']];
       for(const [en,sw] of prefixes){const from=lang==='sw'?en:sw,to=lang==='sw'?sw:en;if(trimmed.startsWith(from)){out=to+trimmed.slice(from.length);break;}}
       if(lang==='en'&&trimmed==='Hakuna malipo yaliyofanyika. Bonyeza hapa kutuma ombi lako kwa WhatsApp.')out='No payment has been made. Select the link to send your request on WhatsApp.';
