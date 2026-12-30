@@ -20,7 +20,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
   }
   async function loadPublicCatalog() {
     const { data, error } = await supabase.from('products')
-      .select('id,slug,sku,name,description,category,material,dimensions,weight,care_instructions,assembly_instructions,warranty,image_urls,is_published,is_featured,archived_at,product_variants(id,sku,name,color,price_minor,compare_at_minor,currency_code,stock_on_hand,stock_reserved,lead_time,image_url,is_active),product_media(id,position,alt_text,is_primary,media_assets(id,source_url,bucket_id,object_path,variant_paths,media_type,mime_type,file_name))')
+      .select('id,slug,sku,name,description,category,rooms,created_at,material,dimensions,weight,care_instructions,assembly_instructions,warranty,image_urls,is_published,is_featured,archived_at,product_variants(id,sku,name,color,price_minor,compare_at_minor,currency_code,stock_on_hand,stock_reserved,lead_time,image_url,is_active),product_media(id,position,alt_text,is_primary,media_assets(id,source_url,bucket_id,object_path,variant_paths,media_type,mime_type,file_name))')
       .eq('is_published', true).is('archived_at', null).order('name');
     if (error) {
       console.warn('Public catalogue could not be loaded:', error.message);
