@@ -69,7 +69,11 @@ try {
   };
   function send(method,params={},sessionId) {
     const id=++counter;
-    return new Promise((resolve,reject)=>{pending.set(id,{resolve,reject});ws.send(JSON.stringify({id,method,params,...(sessionId?{sessionId}:{})}));});
+    return new Promise((resolve,reject)=>{
+      const timer=setTimeout(()=>{pending.delete(id);reject(new Error("Browser command timed out: "+method));},15000);
+      pending.set(id,{resolve:value=>{clearTimeout(timer);resolve(value);},reject:error=>{clearTimeout(timer);reject(error);}});
+      ws.send(JSON.stringify({id,method,params,...(sessionId?{sessionId}:{})}));
+    });
   }
   const target=await send("Target.createTarget",{url:"about:blank"});
   const attached=await send("Target.attachToTarget",{targetId:target.targetId,flatten:true});
@@ -85,8 +89,8 @@ try {
     for(let i=0;i<100;i++){if(await evaluate(expression))return;await delay(100);}
     throw new Error("Timed out waiting for "+expression);
   }
-  await cmd("Page.navigate",{url:"http://127.0.0.1:"+server.address().port+"/"});
-  if (process.env.REAL_CATALOG) {
+  await cmd("Page.navigate",{url:process.env.PREVIEW_URL || "http://127.0.0.1:"+server.address().port+"/"});
+  if (process.env.REAL_CATALOG || process.env.PREVIEW_URL) {
     await waitFor("document.querySelector('#catalogStatus') && document.querySelector('#catalogStatus').textContent !== 'Loading products…' && document.querySelector('#productCount').textContent.length > 0");
     await delay(2500);
     assert.ok(!(await evaluate("document.querySelector('#catalogStatus').textContent")).includes("couldn’t load"),"Live catalogue could not be loaded");
