@@ -1,5 +1,16 @@
 (() => {
   const pairs = [
+    ['Explore the collection','Chunguza bidhaa'],['You may also like','Unaweza pia kupenda'],
+    ['About S.MUSHI','Kuhusu S.MUSHI'],['Furniture for your space','Samani kwa nafasi yako'],
+    ['Discover furniture and home details for your living room, dining room, bedroom and office. Explore the collection or talk to us about what you need.','Gundua samani na mapambo ya sebule, chumba cha chakula, chumba cha kulala na ofisi. Chunguza bidhaa au zungumza nasi kuhusu unachohitaji.'],
+    ['S.MUSHI service','Huduma za S.MUSHI'],['Why choose S.MUSHI?','Kwa nini uchague S.MUSHI?'],
+    ['Delivery support','Msaada wa usafirishaji'],['Confirm delivery before ordering','Thibitisha usafirishaji kabla ya kuagiza'],
+    ['Browse by room and category','Chunguza kwa chumba na kundi'],['WhatsApp ordering','Kuagiza kwa WhatsApp'],
+    ['Send your request directly','Tuma ombi lako moja kwa moja'],['Customer support','Msaada kwa wateja'],
+    ['Ask us about products and orders','Tuulize kuhusu bidhaa na oda'],['Customer help','Msaada kwa wateja'],
+    ['Need help choosing?','Unahitaji msaada kuchagua?'],['Tell us about your space and we’ll help you find the right furniture.','Tuambie kuhusu nafasi yako nasi tutakusaidia kupata samani zinazofaa.'],
+    ['Chat on WhatsApp ↗','Zungumza nasi kwa WhatsApp ↗'],['Quality furniture for homes and offices.','Samani bora kwa nyumba na ofisi.'],
+    ['Shop','Nunua'],['About us','Kuhusu sisi'],['Contact us','Wasiliana nasi'],
     ['✨ Welcome to S.mushi Furniture.tz ✨ Where comfort meets timeless design.','✨ Karibu S.mushi Furniture.tz ✨ Ambapo starehe hukutana na muundo wa kudumu.'],
     ['Furniture that defines your space','Samani zinazoipa nafasi yako utambulisho'],
     ['Search furniture & homewares','Tafuta samani na vifaa vya nyumbani'],
