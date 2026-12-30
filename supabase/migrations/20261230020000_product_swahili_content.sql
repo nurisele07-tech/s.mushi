@@ -1,0 +1,1 @@
+alter table public.products add column if not exists name_sw text, add column if not exists description_sw text;
