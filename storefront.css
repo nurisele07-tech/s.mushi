@@ -166,3 +166,6 @@ dialog::backdrop { background:#181c1690 }
   html { scroll-behavior:auto }
   *,*:before,*:after { transition-duration:.01ms!important; animation-duration:.01ms!important }
 }
+
+footer a.footer-map-link { display:inline-block; border:1px solid #b5a675; border-radius:7px; padding:6px 9px; color:#fff1c4; font-weight:700; }
+footer .map-business { display:block; color:#d5d8cd; font-size:10px; margin:3px 0 8px; }

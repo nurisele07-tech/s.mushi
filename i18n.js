@@ -59,6 +59,7 @@ export const messages = {
   chat: ["Chat on WhatsApp", "Zungumza nasi kwa WhatsApp"], shop: ["Shop", "Nunua"], help: ["Help", "Msaada"],
   deliveryReturns: ["Delivery & returns", "Usafirishaji na kurejesha"], careGuides: ["Care guides", "Mwongozo wa utunzaji"],
   privacy: ["Privacy", "Faragha"], terms: ["Terms", "Masharti"], contact: ["Contact us", "Wasiliana nasi"], aboutUs: ["About us", "Kuhusu sisi"],
+  call: ["Call", "Piga simu"], openMaps: ["Open Google Maps", "Fungua Google Maps"],
   footerCopy: ["Quality furniture for homes and offices.", "Samani bora kwa nyumba na ofisi."],
   showroom: ["Dar es Salaam showroom · Agrey St & Sikukuu St, Kariakoo", "Onyesho la Dar es Salaam · Mtaa wa Agrey na Sikukuu, Kariakoo"],
   policyDelivery: ["Delivery & returns", "Usafirishaji na kurejesha"], policyCare: ["Materials & care", "Vifaa na utunzaji"],
