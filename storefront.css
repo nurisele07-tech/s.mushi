@@ -174,3 +174,12 @@ footer .map-business { display:block; color:#d5d8cd; font-size:10px; margin:3px 
 .story-details h3 { margin:18px 0 6px; }
 .story-details ul { padding-left:22px; }
 .story-details li { margin:6px 0; }
+
+.story-benefits { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; margin:16px 0 26px; }
+.story-benefit { border:1px solid var(--line, #b8a77e); border-radius:12px; padding:16px; background:var(--bg, transparent); }
+.story-benefit span { display:block; font-size:25px; margin-bottom:8px; }
+.story-benefit strong { display:block; }
+.story-benefit p { margin:6px 0 0; }
+.story-visit-actions { display:flex; flex-wrap:wrap; gap:12px; align-items:center; }
+@media(max-width:800px) { .story-benefits { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media(max-width:480px) { .story-benefits { grid-template-columns:1fr; } }
